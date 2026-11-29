@@ -1,0 +1,10 @@
+{
+  "name": "herdr-server-update",
+  "description": "herdr 패널 안에서는 거부되는 herdr update 를 launchd 일회성 작업으로 밖에서 실행해(--handoff) 열린 패널을 유지한 채 서버를 올리는 스킬(macOS). 서버 환경 승계, 바이너리 백업, 종료 코드 대기와 작업 정리까지.",
+  "version": "1.0.0",
+  "homepage": "https://github.com/Rockheung/plugings",
+  "author": {
+    "name": "Rockheung"
+  },
+  "license": "MIT"
+}

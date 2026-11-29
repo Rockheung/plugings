@@ -99,6 +99,11 @@
       "name": "eco-mode",
       "source": "./plugins/eco-mode",
       "description": "이 세션은 오케스트레이터로 남고, 구현·조사·수정은 herdr 새 탭의 opencode mini(모델은 인자로 고른다: bro · eco · angry)에, 적대적 리뷰는 advisor 에 맡기는 작업 방식. 일꾼은 opencode mini -m 으로 띄운다(출력이 전부 읽힌다). mini 는 일하는 동안에도 herdr 상태가 idle 이라 agent prompt --wait 대신 결과 파일의 끝 표지(ECO-DONE)와 blocked 를 함께 기다린다. 일꾼은 서브에이전트 없이 직접 처리한다, 리뷰→조치 루프의 종료 조건 포함."
+    },
+    {
+      "name": "herdr-server-update",
+      "source": "./plugins/herdr-server-update",
+      "description": "herdr 패널 안에서는 거부되는 herdr update 를 launchd 일회성 작업으로 밖에서 실행해(--handoff) 열린 패널을 유지한 채 서버를 올리는 스킬(macOS). 서버 환경 승계, 바이너리 백업, 종료 코드 대기와 작업 정리까지."
     }
   ]
 }
