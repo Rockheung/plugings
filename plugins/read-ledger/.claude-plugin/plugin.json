@@ -1,0 +1,10 @@
+{
+  "name": "read-ledger",
+  "description": "규범 문서를 Read 도구로 읽은 줄 범위를 장부에 기록하고, 전문을 읽지 않은 문서를 근거로 삼는 서브에이전트 지시문·파일 쓰기·셸 명령·최종 답변을 막는다.",
+  "version": "0.1.0",
+  "homepage": "https://github.com/Rockheung/plugings",
+  "author": {
+    "name": "Rockheung"
+  },
+  "license": "MIT"
+}
