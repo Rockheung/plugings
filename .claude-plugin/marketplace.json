@@ -104,6 +104,11 @@
       "name": "herdr-server-update",
       "source": "./plugins/herdr-server-update",
       "description": "herdr 패널 안에서는 거부되는 herdr update 를 launchd 일회성 작업으로 밖에서 실행해(--handoff) 열린 패널을 유지한 채 서버를 올리는 스킬(macOS). 서버 환경 승계, 바이너리 백업, 종료 코드 대기와 작업 정리까지."
+    },
+    {
+      "name": "read-ledger",
+      "source": "./plugins/read-ledger",
+      "description": "규범 문서(원칙·규칙·명세)를 Read 도구로 읽은 줄 범위를 장부에 기록하고, 전문을 읽지 않은 문서를 근거로 삼는 서브에이전트 지시문(Agent)·파일 쓰기(Write)·셸 명령(Bash)·최종 답변(Stop)을 막는 mod. 등록부 ~/.claude/normative-docs.json 의 path·mentions 로 대상 문서와 트리거를 정한다. 부분 Read 는 읽지 않은 구간을 사유에 적어 거부하고, 여러 번 나눠 읽어 전체를 덮으면 열린다. 서브에이전트의 Read 는 기록하지 않고 압축·/clear 뒤에는 장부를 비운다. Bash 의 sed·grep 으로 읽은 것은 기록되지 않는다."
     }
   ]
 }
