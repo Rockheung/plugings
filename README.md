@@ -48,6 +48,7 @@ chrome-devtools-mcp 대응표 · `tirno-sw-override` · `tirno-origin-relay`)은
 | **[ponytail](./plugins/ponytail)** | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)(lazy senior dev 모드, MIT) 4.9.0 을 그대로 가져와 두 문장을 고친 **포크**. 가장 게으른 해법의 기준을 "동작한다"에서 "명시된 요구를 전부 만족한다(데이터가 늘어나는 방식 포함)"로, 가장 짧은 diff 의 기준을 "원인을 없앤다"로 바꿨다. |
 | **[eco-mode](./plugins/eco-mode)** | 이 세션은 **오케스트레이터**로 남고 구현·조사·수정은 herdr 새 탭의 `opencode mini` 에(모델은 인자로 고른다: bro · eco · angry), 적대적 리뷰는 `advisor` 에 맡긴다. 완료는 결과 파일의 끝 표지(`ECO-DONE`)와 `blocked` 로 판정, 일꾼은 서브에이전트 없이 직접 처리, 리뷰→조치 종료 조건. |
 | **[read-ledger](./plugins/read-ledger)** | 규범 문서를 **Read 로 읽은 줄 범위를 장부에 기록**하고, 전문을 읽지 않은 문서를 근거로 삼는 Agent 지시문·Write·Bash·최종 답변을 막는 mod. 부분 Read 는 읽지 않은 구간을 사유로 돌려준다. |
+| **[stop-gate](./plugins/stop-gate)** | 턴이 끝나려는 순간 **별도 모델이 transcript 를 읽고**, 사용자 입력 없이 지금 실행할 수 있는데 실행하지 않은 일이 남아 있으면 Stop 을 막는 prompt 훅. 멈춤 허용 근거는 답을 기다리는 질문·승인 대기·실행 중인 백그라운드 작업·모든 요청 완료 넷뿐. |
 | **[herdr-server-update](./plugins/herdr-server-update)** | herdr 패널 안에서 거부되는 `herdr update` 를 **launchd 일회성 작업**으로 밖에서 실행해(`--handoff`) 열린 패널을 유지한 채 서버를 올린다. 서버 환경 승계·바이너리 백업·작업 정리(macOS). |
 
 ## 철학

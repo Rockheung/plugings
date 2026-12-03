@@ -109,6 +109,11 @@
       "name": "read-ledger",
       "source": "./plugins/read-ledger",
       "description": "규범 문서(원칙·규칙·명세)를 Read 도구로 읽은 줄 범위를 장부에 기록하고, 전문을 읽지 않은 문서를 근거로 삼는 서브에이전트 지시문(Agent)·파일 쓰기(Write)·셸 명령(Bash)·최종 답변(Stop)을 막는 mod. 등록부 ~/.claude/normative-docs.json 의 path·mentions 로 대상 문서와 트리거를 정한다. 부분 Read 는 읽지 않은 구간을 사유에 적어 거부하고, 여러 번 나눠 읽어 전체를 덮으면 열린다. 서브에이전트의 Read 는 기록하지 않고 압축·/clear 뒤에는 장부를 비운다. Bash 의 sed·grep 으로 읽은 것은 기록되지 않는다."
+    },
+    {
+      "name": "stop-gate",
+      "source": "./plugins/stop-gate",
+      "description": "턴이 끝나려는 순간 별도 모델이 transcript 를 읽고, 사용자 입력 없이 지금 실행할 수 있는데 실행하지 않은 일이 남아 있으면 Stop 을 막는 prompt 훅. 멈춤 허용 근거는 답을 기다리는 질문·승인 대기·실행 중인 백그라운드 작업·모든 요청 완료 넷뿐이며, assistant 의 자기 보고를 믿지 않고 사용자 지시와 실제 도구 호출·결과로 대조한다. background_tasks 와 stop_hook_active 를 입력에서 읽는다."
     }
   ]
 }
