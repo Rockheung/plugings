@@ -25,7 +25,7 @@ assistant 가 "다 됐다"·"나중에 하겠다"라고 적은 사유를 믿지 
 
 조건이 붙은 계획("결과가 오면 X", "끝나면 X", "N분 뒤 X")으로 끝나면, 그 조건을 다시 깨울 장치가 `background_tasks`(status 실행 중)나 `session_crons`(예약된 재호출)에 실제로 있어야 한다. 둘 중 어디에도 대응하는 항목이 없으면 `ok: false` 로 막고, `reason` 에 `다시 깨울 장치가 없다: <조건>` 과 `지금 실행하거나, 예약(cron/wakeup)·백그라운드 대기를 실제로 걸어라` 를 적는다. assistant 가 "기다린다"고 말한 것은 근거가 아니다.
 
-근거가 없으면 `ok: false` 로 막고, `reason` 에 남은 일과 지금 실행하라는 지시를 적는다. `hook` 입력의 `stop_hook_active` 가 `true` 면 무한 반복을 막기 위해 통과시킨다.
+근거가 없으면 `ok: false` 로 막고, `reason` 에 남은 일과 지금 실행하라는 지시를 적는다.
 
 ## 전달되는 것
 
@@ -35,7 +35,7 @@ prompt 훅은 대화 transcript 를 모델 메시지로 받고, `$ARGUMENTS` 자
 
 - 판정은 모델의 추론이다. 근거가 transcript 에 없으면 막는 쪽으로 기울지만, "지금 실행할 수 있는 일"의 판단은 틀릴 수 있다.
 - transcript 가 길면 evaluator 컨텍스트에 맞게 앞부분이 잘릴 수 있다. 그때는 최근 대화 기준으로 판정한다.
-- `stop_hook_active` 통과는 프롬프트 지시다. 하네스가 막는 하드 게이트가 아니다.
+- 무한 반복은 하네스의 연속 continuation 상한(8회, `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`)이 끊는다. 상한에 닿으면 남은 일이 있어도 턴이 끝난다.
 - Claude Code 는 Stop 훅이 연속으로 턴을 이어간 횟수가 8회를 넘으면 다음 block 을 무시한다.
 
 ## 검증
