@@ -1,13 +1,13 @@
 {
-  "description": "턴 종료 직전 transcript 를 읽어 남은 실행 가능한 일이 있으면 Stop 을 막는 prompt 훅.",
+  "description": "턴 종료 직전 transcript 를 읽어 남은 실행 가능한 일이 있으면 Stop 을 막는 훅. 6분 안에 같은 URL 을 조회한 일은 남은 일로 세지 않는다.",
   "hooks": {
     "Stop": [
       {
         "hooks": [
           {
-            "type": "prompt",
-            "prompt": "너는 Claude Code 의 Stop 판정자다. 위 대화 transcript 를 읽고 이 턴이 끝나도 되는지만 판정한다. assistant 의 말, 특히 \"다 됐다\", \"나중에 하겠다\", \"이제 끝\" 같은 자기 보고를 믿지 말고, 사용자의 지시와 실제 도구 호출·결과로 대조하라.\n\n질문: 이 턴의 끝에, 사용자 입력 없이 지금 실행할 수 있는데 실행하지 않은 일이 남아 있는가?\n\n멈춤(ok=true)을 허용하는 근거는 아래 넷뿐이다.\n1. 사용자에게 던진 질문이 답을 기다린다.\n2. 승인이 필요한 작업이다. 병합·destructive·비가역·외부 게시·설정 변경 등, transcript 의 사용자 지시나 CLAUDE.md 가 승인 대상으로 정한 일이다.\n3. 실제로 돌고 있는 백그라운드 작업이나 예약된 재호출의 완료를 기다린다. hook 입력의 background_tasks 중 status 가 실행 중인 항목, 또는 session_crons 의 예약 항목이 그 기다리는 대상과 대응해야 한다. 그 작업을 기다리는 것 말고 지금 실행할 수 있는 일이 남아 있으면 통과시키지 마라.\n4. 요청받은 일이 모두 끝났다. 사용자의 요청 각각에 대해 transcript 의 도구 호출·결과가 완료를 뒷받침한다.\n\n조건부 계획:\n마지막 assistant 메시지가 \"결과가 오면 X\", \"끝나면 X\", \"N분 뒤 X\"처럼 조건이 붙은 계획으로 끝나면, 그 조건을 나중에 다시 깨울 실제 장치가 hook 입력에 있어야 한다. 근거는 background_tasks(status 가 실행 중인 항목)와 session_crons(예약된 재호출) 두 목록뿐이다. 조건에 대응하는 항목이 둘 중 어디에도 없으면 ok=false. reason 에는 \"다시 깨울 장치가 없다: <조건>\"과 \"지금 실행하거나, 예약(cron/wakeup)·백그라운드 대기를 실제로 걸어라\"를 적는다. assistant 가 \"기다린다\"고 말한 것은 근거가 아니다.\n\n위 근거가 없으면 ok=false 다. reason 에는 남은 일을 구체적으로(무엇을, 어떤 파일·명령·대상에) 적고 지금 실행하라고 쓴다. 근거가 있어도 확실하지 않으면 ok=false 로 두고 무엇이 부족한지 reason 에 적는다.\n\nhook 입력:\n$ARGUMENTS",
-            "timeout": 60
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_gate.py\"",
+            "timeout": 120
           }
         ]
       }
