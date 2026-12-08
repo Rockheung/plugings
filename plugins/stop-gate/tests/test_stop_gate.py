@@ -82,5 +82,30 @@ class WebFetchDeduplicationTests(unittest.TestCase):
         self.assertEqual(self.run_hook(call_age=8, result_age=3), "allow")
 
 
+
+class QueuedInputTests(unittest.TestCase):
+    def run_hook(self, operations):
+        rows = [{"type": "queue-operation", "operation": op} for op in operations]
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+            output = io.StringIO()
+            with (
+                patch.object(sys, "stdin", io.StringIO(json.dumps({"transcript_path": str(transcript)}))),
+                patch.object(stop_gate, "judge", return_value=[{"task": "Run x", "lookup_url": None}]),
+                contextlib.redirect_stdout(output),
+            ):
+                stop_gate.main()
+        return json.loads(output.getvalue())["decision"] if output.getvalue() else "allow"
+
+    def test_pending_queued_input_allows_stop(self):
+        self.assertEqual(self.run_hook(["enqueue", "dequeue", "enqueue"]), "allow")
+
+    def test_delivered_or_removed_queue_still_judges(self):
+        self.assertEqual(self.run_hook(["enqueue", "dequeue", "enqueue", "remove"]), "block")
+
+    def test_pop_all_clears_queue(self):
+        self.assertEqual(self.run_hook(["enqueue", "enqueue", "popAll"]), "block")
+
 if __name__ == "__main__":
     unittest.main()
