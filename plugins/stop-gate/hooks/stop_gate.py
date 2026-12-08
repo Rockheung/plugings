@@ -34,6 +34,7 @@ def read_transcript(path):
         rows = [json.loads(l) for l in open(path)]
     except (OSError, TypeError):
         return lines, lookups
+    pending_fetch = {}
     for d in rows:
         if d.get("type") not in ("user", "assistant") or d.get("isSidechain"):
             continue
@@ -48,11 +49,14 @@ def read_transcript(path):
             elif t == "tool_use":
                 inp = c.get("input") or {}
                 lines.append(f"[{ts} tool_use {c.get('name')}] {json.dumps(inp, ensure_ascii=False)[:500]}")
-                if c.get("name") == "WebFetch" and inp.get("url"):
-                    lookups.append((ts, inp["url"]))
+                if c.get("name") == "WebFetch" and inp.get("url") and c.get("id"):
+                    pending_fetch[c["id"]] = inp["url"]
                 elif c.get("name") == "Bash" and re.search(r"\b(curl|wget|gh api)\b", inp.get("command", "")):
                     lookups += [(ts, u) for u in URL_RE.findall(inp["command"])]
             elif t == "tool_result":
+                url = pending_fetch.pop(c.get("tool_use_id"), None)
+                if url and c.get("is_error", False) is False:
+                    lookups.append((ts, url))
                 r = c.get("content")
                 r = r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)
                 lines.append(f"[{ts} tool_result] {r[:300]}")

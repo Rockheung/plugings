@@ -1,0 +1,86 @@
+import contextlib
+from datetime import datetime, timedelta, timezone
+import importlib.util
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "hooks" / "stop_gate.py"
+SPEC = importlib.util.spec_from_file_location("stop_gate", SCRIPT)
+stop_gate = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(stop_gate)
+
+NOW = datetime(2026, 12, 8, 4, 28, tzinfo=timezone.utc)
+URL = "https://example.invalid/docs?section=api"
+
+
+def transcript_row(role, age, content):
+    return {
+        "type": role,
+        "timestamp": (NOW - timedelta(minutes=age)).isoformat(),
+        "message": {"content": [content]},
+    }
+
+
+class WebFetchDeduplicationTests(unittest.TestCase):
+    def run_hook(self, call_age=3, result_age=3, result_id="fetch-1", is_error=None):
+        rows = [transcript_row("assistant", call_age, {
+            "type": "tool_use", "name": "WebFetch", "id": "fetch-1",
+            "input": {"url": URL},
+        })]
+        if result_age is not None:
+            result = {
+                "type": "tool_result", "tool_use_id": result_id,
+                "content": "timeout" if is_error else "fetched content",
+            }
+            if is_error is not None:
+                result["is_error"] = is_error
+            rows.append(transcript_row("user", result_age, result))
+
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+            hook_input = io.StringIO(json.dumps({"transcript_path": str(transcript)}))
+            output = io.StringIO()
+            with (
+                patch.object(sys, "stdin", hook_input),
+                patch.object(stop_gate, "datetime", wraps=datetime) as clock,
+                patch.object(stop_gate, "judge", return_value=[
+                    {"task": "Read docs", "lookup_url": URL},
+                ]),
+                contextlib.redirect_stdout(output),
+            ):
+                clock.now.return_value = NOW
+                stop_gate.main()
+
+        return json.loads(output.getvalue())["decision"] if output.getvalue() else "allow"
+
+    def test_recent_success_is_deduplicated(self):
+        self.assertEqual(self.run_hook(), "allow")
+
+    def test_recent_explicit_success_is_deduplicated(self):
+        self.assertEqual(self.run_hook(is_error=False), "allow")
+
+    def test_failed_result_keeps_request_outstanding(self):
+        self.assertEqual(self.run_hook(is_error=True), "block")
+
+    def test_missing_result_keeps_request_outstanding(self):
+        self.assertEqual(self.run_hook(result_age=None), "block")
+
+    def test_unmatched_result_keeps_request_outstanding(self):
+        self.assertEqual(self.run_hook(result_id="other-call"), "block")
+
+    def test_old_success_is_not_deduplicated(self):
+        self.assertEqual(self.run_hook(call_age=13, result_age=13), "block")
+
+    def test_window_starts_at_success_not_at_call(self):
+        self.assertEqual(self.run_hook(call_age=8, result_age=3), "allow")
+
+
+if __name__ == "__main__":
+    unittest.main()
