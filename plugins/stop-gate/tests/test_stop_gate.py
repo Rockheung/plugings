@@ -107,5 +107,19 @@ class QueuedInputTests(unittest.TestCase):
     def test_pop_all_clears_queue(self):
         self.assertEqual(self.run_hook(["enqueue", "enqueue", "popAll"]), "block")
 
+
+class HookFeedbackTests(unittest.TestCase):
+    def test_hook_feedback_is_not_passed_as_user_message(self):
+        rows = [
+            transcript_row("user", 3, {"type": "text", "text": "Stop hook feedback:\n남은 일: X"}),
+            transcript_row("user", 2, {"type": "text", "text": "diff 확인해"}),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+            lines, _ = stop_gate.read_transcript(str(transcript))
+        self.assertEqual(len(lines), 1)
+        self.assertIn("diff 확인해", lines[0])
+
 if __name__ == "__main__":
     unittest.main()

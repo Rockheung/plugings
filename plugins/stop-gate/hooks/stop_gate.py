@@ -17,6 +17,8 @@ PROMPT = """너는 Claude Code 의 Stop 판정자다. 아래 transcript 와 hook
 
 조건부 계획: 마지막 assistant 메시지가 "결과가 오면 X", "N분 뒤 X"로 끝나는데 그 조건을 다시 깨울 장치(실행 중인 background_tasks, session_crons)가 없으면, X 를 남은 일로 센다.
 
+transcript 의 tool_result 는 앞 300자만, 텍스트는 앞 1500자만 넘긴다. 잘린 것은 실제 출력이 잘린 근거가 아니다. 넘겨받지 못한 부분을 다시 실행해 보라는 일은 남은 일로 세지 않는다.
+
 남은 일이 URL 을 읽기만 하는 조회(WebFetch, curl·gh api 같은 GET)면 lookup_url 에 그 URL 을 그대로 적고, 아니면 null 로 둔다.
 
 JSON 하나만 출력한다: {"remaining":[{"task":"무엇을, 어떤 파일·명령·대상에","lookup_url":null}]}
@@ -45,6 +47,8 @@ def read_transcript(path):
         for c in content or []:
             t = c.get("type")
             if t == "text":
+                if d["type"] == "user" and c["text"].startswith("Stop hook feedback:"):
+                    continue
                 lines.append(f"[{ts} {d['type']}] {c['text'][:1500]}")
             elif t == "tool_use":
                 inp = c.get("input") or {}
@@ -99,6 +103,8 @@ def main():
     now = datetime.now(timezone.utc)
     recent = {u for ts, u in lookups if (p := parse_ts(ts)) and now - p <= LOOKUP_WINDOW}
     meta = {k: hook.get(k) for k in ("background_tasks", "session_crons", "last_assistant_message")}
+    if hook.get("last_assistant_message"):
+        lines.append(f"[이번 턴의 마지막 assistant 답변] {hook['last_assistant_message'][:1500]}")
     text = PROMPT + "\nhook 입력:\n" + json.dumps(meta, ensure_ascii=False) + "\n\ntranscript:\n" + "\n".join(lines)
     try:
         remaining = judge(text)
