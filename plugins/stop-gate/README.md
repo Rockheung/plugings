@@ -14,6 +14,8 @@ assistant 가 "다 됐다"·"나중에 하겠다"라고 적은 사유를 믿지 
 
 transcript 의 `queue-operation` 기록으로 보아 사용자가 큐에 넣은 입력이 아직 전달되지 않았으면 판정 없이 바로 멈춤을 허용한다. 막으면 턴이 이어져 큐의 입력이 계속 전달되지 않기 때문이다.
 
+훅이 앞서 낸 피드백(`Stop hook feedback:` 으로 시작하는 user 항목)은 판정 입력에서 뺀다. 훅 입력의 `last_assistant_message` 는 transcript 끝에 붙여 넘긴다. 판정 모델에는 tool_result·텍스트가 잘려 넘어간다는 것을 알리고, 넘겨받지 못한 부분을 다시 실행하라는 일은 남은 일로 세지 않게 한다.
+
 `hooks/stop_gate.py` 가 transcript 를 요약해 `claude -p --model haiku` 에 넘기고, 판정 모델은 남은 일 목록을 JSON 으로 낸다. 남은 일로 세지 않는 것은 다음과 같다.
 
 1. 사용자의 결정을 기다리는 질문.
