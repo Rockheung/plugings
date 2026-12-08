@@ -63,6 +63,24 @@ def read_transcript(path):
     return lines[-TAIL_ENTRIES:], lookups
 
 
+def has_queued_input(path):
+    pending = 0
+    try:
+        for l in open(path):
+            d = json.loads(l)
+            if d.get("type") == "queue-operation":
+                op = d.get("operation")
+                if op == "enqueue":
+                    pending += 1
+                elif op in ("dequeue", "remove"):
+                    pending = max(0, pending - 1)
+                elif op == "popAll":
+                    pending = 0
+    except (OSError, TypeError):
+        return False
+    return pending > 0
+
+
 def judge(text):
     out = subprocess.run(
         ["claude", "-p", "--model", "haiku", "--tools", "", "--setting-sources", "",
@@ -75,6 +93,8 @@ def judge(text):
 
 def main():
     hook = json.load(sys.stdin)
+    if has_queued_input(hook.get("transcript_path")):
+        return
     lines, lookups = read_transcript(hook.get("transcript_path"))
     now = datetime.now(timezone.utc)
     recent = {u for ts, u in lookups if (p := parse_ts(ts)) and now - p <= LOOKUP_WINDOW}
