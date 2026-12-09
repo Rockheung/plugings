@@ -1,7 +1,7 @@
 {
   "name": "stop-gate",
   "description": "턴이 끝나려는 순간 별도 모델이 transcript 를 읽고, 사용자 입력 없이 지금 실행할 수 있는데 실행하지 않은 일이 남아 있으면 Stop 을 막는다. assistant 의 자기 보고가 아니라 사용자 지시와 실제 도구 호출·결과로 판정한다.",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "homepage": "https://github.com/Rockheung/plugings",
   "author": {
     "name": "Rockheung"
