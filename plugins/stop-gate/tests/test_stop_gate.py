@@ -131,5 +131,11 @@ class QueuedCommandTests(unittest.TestCase):
         lines, _ = stop_gate.read_transcript(f.name)
         self.assertEqual(lines, [f"[{NOW.isoformat()} user] 동적 서브셋은 이후 진행"])
 
+
+class ClipTests(unittest.TestCase):
+    def test_keeps_head_and_tail(self):
+        self.assertEqual(stop_gate.clip("a" * 5 + "TAIL", 8), "aaaa … TAIL")
+        self.assertEqual(stop_gate.clip("short", 8), "short")
+
 if __name__ == "__main__":
     unittest.main()

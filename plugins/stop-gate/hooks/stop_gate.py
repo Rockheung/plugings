@@ -17,13 +17,17 @@ PROMPT = """너는 Claude Code 의 Stop 판정자다. 아래 transcript 와 hook
 
 조건부 계획: 마지막 assistant 메시지가 "결과가 오면 X", "N분 뒤 X"로 끝나는데 그 조건을 다시 깨울 장치(실행 중인 background_tasks, session_crons)가 없으면, X 를 남은 일로 센다.
 
-transcript 의 tool_result 는 앞 300자만, 텍스트는 앞 1500자만 넘긴다. 잘린 것은 실제 출력이 잘린 근거가 아니다. 넘겨받지 못한 부분을 다시 실행해 보라는 일은 남은 일로 세지 않는다.
+transcript 의 tool_use 입력과 tool_result 는 앞뒤 일부만(가운데를 " … " 로 생략), 텍스트는 앞 1500자만 넘긴다. 잘린 것은 실제 출력이 잘린 근거가 아니다. 넘겨받지 못한 부분을 다시 실행해 보라는 일은 남은 일로 세지 않는다.
 
 남은 일이 URL 을 읽기만 하는 조회(WebFetch, curl·gh api 같은 GET)면 lookup_url 에 그 URL 을 그대로 적고, 아니면 null 로 둔다.
 
 JSON 하나만 출력한다: {"remaining":[{"task":"무엇을, 어떤 파일·명령·대상에","lookup_url":null}]}
 남은 일이 없으면 remaining 은 빈 배열이다.
 """
+
+
+def clip(s, n):
+    return s if len(s) <= n else s[:n // 2] + " … " + s[-(n // 2):]
 
 
 def parse_ts(s):
@@ -56,7 +60,7 @@ def read_transcript(path):
                 lines.append(f"[{ts} {d['type']}] {c['text'][:1500]}")
             elif t == "tool_use":
                 inp = c.get("input") or {}
-                lines.append(f"[{ts} tool_use {c.get('name')}] {json.dumps(inp, ensure_ascii=False)[:500]}")
+                lines.append(f"[{ts} tool_use {c.get('name')}] {clip(json.dumps(inp, ensure_ascii=False), 1000)}")
                 if c.get("name") == "WebFetch" and inp.get("url") and c.get("id"):
                     pending_fetch[c["id"]] = inp["url"]
                 elif c.get("name") == "Bash" and re.search(r"\b(curl|wget|gh api)\b", inp.get("command", "")):
@@ -67,7 +71,7 @@ def read_transcript(path):
                     lookups.append((ts, url))
                 r = c.get("content")
                 r = r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)
-                lines.append(f"[{ts} tool_result] {r[:300]}")
+                lines.append(f"[{ts} tool_result] {clip(r, 600)}")
     return lines[-TAIL_ENTRIES:], lookups
 
 
