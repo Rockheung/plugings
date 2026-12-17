@@ -38,6 +38,10 @@ def read_transcript(path):
         return lines, lookups
     pending_fetch = {}
     for d in rows:
+        att = d.get("attachment") or {}
+        if d.get("type") == "attachment" and att.get("type") == "queued_command" and not d.get("isSidechain"):
+            lines.append(f"[{att.get('timestamp', d.get('timestamp', ''))} user] {str(att.get('prompt', ''))[:1500]}")
+            continue
         if d.get("type") not in ("user", "assistant") or d.get("isSidechain"):
             continue
         ts = d.get("timestamp", "")
