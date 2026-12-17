@@ -121,5 +121,15 @@ class HookFeedbackTests(unittest.TestCase):
         self.assertEqual(len(lines), 1)
         self.assertIn("diff 확인해", lines[0])
 
+
+class QueuedCommandTests(unittest.TestCase):
+    def test_mid_turn_user_message_reaches_judge(self):
+        row = {"type": "attachment", "timestamp": NOW.isoformat(), "attachment": {
+            "type": "queued_command", "prompt": "동적 서브셋은 이후 진행", "timestamp": NOW.isoformat()}}
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        lines, _ = stop_gate.read_transcript(f.name)
+        self.assertEqual(lines, [f"[{NOW.isoformat()} user] 동적 서브셋은 이후 진행"])
+
 if __name__ == "__main__":
     unittest.main()
