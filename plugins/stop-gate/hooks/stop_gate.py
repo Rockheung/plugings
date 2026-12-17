@@ -3,7 +3,7 @@ import json, re, subprocess, sys
 from datetime import datetime, timedelta, timezone
 
 LOOKUP_WINDOW = timedelta(minutes=6)
-TAIL_ENTRIES = 60  # ponytail: 최근 60개 항목만 판정에 넘긴다. 긴 세션의 초반 요청은 놓칠 수 있다
+BUDGET_CHARS = 32_000  # ponytail: Typesafe jev 입력 한도(32K 토큰)에 맞춘 판정 입력 총량, 글자를 토큰 하나로 센다. 최신 항목부터 통째로 채우고 넘치는 옛 항목은 버린다
 URL_RE = re.compile(r"https?://[^\s'\"<>)]+")
 
 PROMPT = """너는 Claude Code 의 Stop 판정자다. 아래 transcript 와 hook 입력을 읽고, 이 턴의 끝에 사용자 입력 없이 지금 실행할 수 있는데 실행하지 않은 일을 찾는다. assistant 의 자기 보고("다 됐다", "나중에 하겠다")는 믿지 말고 사용자의 지시와 도구 호출·결과로 대조한다.
@@ -17,7 +17,7 @@ PROMPT = """너는 Claude Code 의 Stop 판정자다. 아래 transcript 와 hook
 
 조건부 계획: 마지막 assistant 메시지가 "결과가 오면 X", "N분 뒤 X"로 끝나는데 그 조건을 다시 깨울 장치(실행 중인 background_tasks, session_crons)가 없으면, X 를 남은 일로 센다.
 
-transcript 의 tool_use 입력과 tool_result 는 앞뒤 일부만(가운데를 " … " 로 생략), 텍스트는 앞 1500자만 넘긴다. 잘린 것은 실제 출력이 잘린 근거가 아니다. 넘겨받지 못한 부분을 다시 실행해 보라는 일은 남은 일로 세지 않는다.
+transcript 는 최근 항목부터 총량 안에서 통째로 넘긴다. 앞쪽 옛 항목이 빠졌거나, 한 항목이 총량보다 커서 가운데가 " … " 로 생략됐을 수 있다. 빠진 것은 실제 출력이 잘린 근거가 아니다. 넘겨받지 못한 부분을 다시 실행해 보라는 일은 남은 일로 세지 않는다.
 
 남은 일이 URL 을 읽기만 하는 조회(WebFetch, curl·gh api 같은 GET)면 lookup_url 에 그 URL 을 그대로 적고, 아니면 null 로 둔다.
 
@@ -28,6 +28,19 @@ JSON 하나만 출력한다: {"remaining":[{"task":"무엇을, 어떤 파일·�
 
 def clip(s, n):
     return s if len(s) <= n else s[:n // 2] + " … " + s[-(n // 2):]
+
+
+
+def fit(lines, budget):
+    kept = []
+    for line in reversed(lines):
+        if len(line) > budget:
+            if not kept:
+                kept.append(clip(line, budget))
+            break
+        kept.append(line)
+        budget -= len(line) + 1
+    return kept[::-1]
 
 
 def parse_ts(s):
@@ -44,7 +57,7 @@ def read_transcript(path):
     for d in rows:
         att = d.get("attachment") or {}
         if d.get("type") == "attachment" and att.get("type") == "queued_command" and not d.get("isSidechain"):
-            lines.append(f"[{att.get('timestamp', d.get('timestamp', ''))} user] {str(att.get('prompt', ''))[:1500]}")
+            lines.append(f"[{att.get('timestamp', d.get('timestamp', ''))} user] {att.get('prompt', '')}")
             continue
         if d.get("type") not in ("user", "assistant") or d.get("isSidechain"):
             continue
@@ -57,10 +70,10 @@ def read_transcript(path):
             if t == "text":
                 if d["type"] == "user" and c["text"].startswith("Stop hook feedback:"):
                     continue
-                lines.append(f"[{ts} {d['type']}] {c['text'][:1500]}")
+                lines.append(f"[{ts} {d['type']}] {c['text']}")
             elif t == "tool_use":
                 inp = c.get("input") or {}
-                lines.append(f"[{ts} tool_use {c.get('name')}] {clip(json.dumps(inp, ensure_ascii=False), 1000)}")
+                lines.append(f"[{ts} tool_use {c.get('name')}] {json.dumps(inp, ensure_ascii=False)}")
                 if c.get("name") == "WebFetch" and inp.get("url") and c.get("id"):
                     pending_fetch[c["id"]] = inp["url"]
                 elif c.get("name") == "Bash" and re.search(r"\b(curl|wget|gh api)\b", inp.get("command", "")):
@@ -71,8 +84,8 @@ def read_transcript(path):
                     lookups.append((ts, url))
                 r = c.get("content")
                 r = r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)
-                lines.append(f"[{ts} tool_result] {clip(r, 600)}")
-    return lines[-TAIL_ENTRIES:], lookups
+                lines.append(f"[{ts} tool_result] {r}")
+    return lines, lookups
 
 
 def has_queued_input(path):
@@ -112,8 +125,8 @@ def main():
     recent = {u for ts, u in lookups if (p := parse_ts(ts)) and now - p <= LOOKUP_WINDOW}
     meta = {k: hook.get(k) for k in ("background_tasks", "session_crons", "last_assistant_message")}
     if hook.get("last_assistant_message"):
-        lines.append(f"[이번 턴의 마지막 assistant 답변] {hook['last_assistant_message'][:1500]}")
-    text = PROMPT + "\nhook 입력:\n" + json.dumps(meta, ensure_ascii=False) + "\n\ntranscript:\n" + "\n".join(lines)
+        lines.append(f"[이번 턴의 마지막 assistant 답변] {hook['last_assistant_message']}")
+    text = PROMPT + "\nhook 입력:\n" + json.dumps(meta, ensure_ascii=False) + "\n\ntranscript:\n" + "\n".join(fit(lines, BUDGET_CHARS - len(PROMPT)))
     try:
         remaining = judge(text)
     except Exception as e:

@@ -137,5 +137,13 @@ class ClipTests(unittest.TestCase):
         self.assertEqual(stop_gate.clip("a" * 5 + "TAIL", 8), "aaaa … TAIL")
         self.assertEqual(stop_gate.clip("short", 8), "short")
 
+
+class FitTests(unittest.TestCase):
+    def test_keeps_newest_whole_lines(self):
+        self.assertEqual(stop_gate.fit(["old" * 10, "mid", "new"], 8), ["mid", "new"])
+
+    def test_clips_single_oversized_newest_line(self):
+        self.assertEqual(stop_gate.fit(["x", "a" * 5 + "TAIL"], 8), ["aaaa … TAIL"])
+
 if __name__ == "__main__":
     unittest.main()
