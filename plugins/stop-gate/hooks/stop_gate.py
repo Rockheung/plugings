@@ -3,7 +3,7 @@ import json, re, subprocess, sys
 from datetime import datetime, timedelta, timezone
 
 LOOKUP_WINDOW = timedelta(minutes=6)
-BUDGET_CHARS = 120_000  # ponytail: 판정 입력 총량. 최신 항목부터 통째로 채우고 넘치는 옛 항목은 버린다
+BUDGET_CHARS = 32_000  # ponytail: Typesafe jev 입력 한도(32K 토큰)에 맞춘 판정 입력 총량, 글자를 토큰 하나로 센다. 최신 항목부터 통째로 채우고 넘치는 옛 항목은 버린다
 URL_RE = re.compile(r"https?://[^\s'\"<>)]+")
 
 PROMPT = """너는 Claude Code 의 Stop 판정자다. 아래 transcript 와 hook 입력을 읽고, 이 턴의 끝에 사용자 입력 없이 지금 실행할 수 있는데 실행하지 않은 일을 찾는다. assistant 의 자기 보고("다 됐다", "나중에 하겠다")는 믿지 말고 사용자의 지시와 도구 호출·결과로 대조한다.
