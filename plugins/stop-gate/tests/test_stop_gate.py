@@ -134,7 +134,7 @@ class QueuedCommandTests(unittest.TestCase):
 
 class ClipTests(unittest.TestCase):
     def test_keeps_head_and_tail(self):
-        self.assertEqual(stop_gate.clip("a" * 5 + "TAIL", 8), "aaaa … TAIL")
+        self.assertEqual(stop_gate.clip("a" * 5 + "TAIL", 8), "aa … AIL")
         self.assertEqual(stop_gate.clip("short", 8), "short")
 
 
@@ -143,7 +143,56 @@ class FitTests(unittest.TestCase):
         self.assertEqual(stop_gate.fit(["old" * 10, "mid", "new"], 8), ["mid", "new"])
 
     def test_clips_single_oversized_newest_line(self):
-        self.assertEqual(stop_gate.fit(["x", "a" * 5 + "TAIL"], 8), ["aaaa … TAIL"])
+        self.assertEqual(stop_gate.fit(["x", "a" * 5 + "TAIL"], 8), ["aa … AIL"])
+
+class JudgeInputTests(unittest.TestCase):
+    def capture(self, answer, in_transcript=True, **meta):
+        rows = [
+            transcript_row("user", 3, {"type": "text", "text": "DO NOT rerun"}),
+            transcript_row("user", 2, {"type": "tool_result", "content": "TESTS PASSED " + "t" * 9000}),
+        ]
+        if in_transcript:
+            rows.append(transcript_row("assistant", 1, {"type": "text", "text": answer}))
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+            hook = {"transcript_path": str(transcript), "last_assistant_message": answer, **meta}
+            with (
+                patch.object(sys, "stdin", io.StringIO(json.dumps(hook))),
+                patch.object(stop_gate, "judge", return_value=[]) as judge,
+            ):
+                stop_gate.main()
+            judge.assert_called_once()
+            return judge.call_args.args[0]
+
+    def test_long_final_keeps_evidence_without_duplicate(self):
+        text = self.capture("FINAL_SENTINEL " + "a" * 12000)
+        self.assertLessEqual(len(text), 32000)
+        self.assertEqual(text.count("FINAL_SENTINEL"), 1)
+        self.assertIn("DO NOT rerun", text)
+        self.assertIn("TESTS PASSED", text)
+
+    def test_hook_only_final_is_kept_once(self):
+        text = self.capture("FINAL_SENTINEL " + "a" * 12000, False)
+        self.assertLessEqual(len(text), 32000)
+        self.assertEqual(text.count("FINAL_SENTINEL"), 1)
+        self.assertIn("DO NOT rerun", text)
+        self.assertIn("TESTS PASSED", text)
+
+    def test_oversized_final_respects_full_budget(self):
+        text = self.capture("FINAL_SENTINEL " + "a" * 40000 + " FINAL_TAIL")
+        self.assertEqual(len(text), 32000)
+        self.assertEqual(text.count("FINAL_SENTINEL"), 1)
+        self.assertTrue(text.endswith("FINAL_TAIL"))
+
+    def test_oversized_metadata_leaves_room_for_evidence(self):
+        text = self.capture("FINAL_SENTINEL", background_tasks=["a" * 40000])
+        self.assertLessEqual(len(text), 32000)
+        self.assertIn("[생략된 hook 입력]", text)
+        self.assertIn("DO NOT rerun", text)
+        self.assertIn("TESTS PASSED", text)
+        self.assertEqual(text.count("FINAL_SENTINEL"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
