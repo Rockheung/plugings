@@ -16,4 +16,4 @@ herdr 0.9.5 · Claude Code 2.1.357 · ccx 0.7.0.
 
 ## 인자
 
-[ccx](https://github.com/Rockheung/ccx) 레지스트리에 등록된 서버 이름(`ccx ls`)을 준다. 이름의 일부만 줘도 하나로 좁혀지면 그 서버를 쓴다. 인자가 없으면 `deepseek-flash-high` 를 쓴다.
+[ccx](https://github.com/Rockheung/ccx) 레지스트리에 등록된 서버 이름(`ccx ls`)을 준다. 이름의 일부만 줘도 하나로 좁혀지면 그 서버를 쓴다. 인자가 없거나 일감만 주면 `deepseek-flash-high` 를 쓴다.
