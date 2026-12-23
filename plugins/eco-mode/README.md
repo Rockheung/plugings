@@ -16,4 +16,4 @@ herdr 0.9.5 · Claude Code 2.1.357 · ccx 0.7.0.
 
 ## 인자
 
-일꾼 모델을 스킬 인자로 고른다: `bro`(기본, `deepseek-flash-high`), `eco`(`opengateway-deepseek-v4.1-flash-eco-high`), `angry`(`opengateway-deepseek-v4.1-flash-ultrafast-high`). 세 이름은 [ccx](https://github.com/Rockheung/ccx) 레지스트리에 등록된 서버여야 한다.
+[ccx](https://github.com/Rockheung/ccx) 레지스트리에 등록된 서버 이름(`ccx ls`)을 준다. 이름의 일부만 줘도 하나로 좁혀지면 그 서버를 쓴다. 인자가 없으면 `deepseek-flash-high` 를 쓴다.

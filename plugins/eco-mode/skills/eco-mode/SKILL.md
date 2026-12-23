@@ -1,6 +1,6 @@
 ---
 name: eco-mode
-description: 이 세션이 오케스트레이터가 되어 구현·조사·수정을 herdr 새 탭의 Claude Code(`ccx` 로 띄우고, 모델은 인자로 고른다: bro · eco · angry)에 맡기고, 적대적 리뷰는 advisor 에 맡기는 작업 방식. "eco-mode 로 해", "deepseek flash 에 맡겨", "오케스트레이터로 진행해" 라고 하거나, Agent 도구의 서브에이전트를 띄우려 할 때 대신 쓴다. 탭을 띄워 모델을 고정하는 명령, 일을 넘기고 결과를 받는 루프, 리뷰→조치 반복의 종료 조건을 담는다.
+description: 이 세션이 오케스트레이터가 되어 구현·조사·수정을 herdr 새 탭의 Claude Code(`ccx` 로 띄우고, 서버는 인자로 고른다: `ccx ls` 에 나오는 이름)에 맡기고, 적대적 리뷰는 advisor 에 맡기는 작업 방식. "eco-mode 로 해", "deepseek flash 에 맡겨", "오케스트레이터로 진행해" 라고 하거나, Agent 도구의 서브에이전트를 띄우려 할 때 대신 쓴다. 탭을 띄워 모델을 고정하는 명령, 일을 넘기고 결과를 받는 루프, 리뷰→조치 반복의 종료 조건을 담는다.
 ---
 
 # eco-mode
@@ -9,28 +9,31 @@ description: 이 세션이 오케스트레이터가 되어 구현·조사·수�
 
 | 일 | 맡는 쪽 |
 |---|---|
-| 구현·조사·재현·수정 | herdr 로 현재 workspace 의 새 탭에 `ccx` 로 띄운 Claude Code, 모델은 아래 "인자" 표로 고른다. 일꾼은 서브에이전트를 쓰지 않고 직접 처리한다 |
+| 구현·조사·재현·수정 | herdr 로 현재 workspace 의 새 탭에 `ccx` 로 띄운 Claude Code, 서버는 아래 "인자" 절로 고른다. 일꾼은 서브에이전트를 쓰지 않고 직접 처리한다 |
 | 적대적 리뷰 | `advisor` 도구 |
 | 지시문 쓰기, 결과 검증, 커밋·푸시 판단, 사용자 보고 | 오케스트레이터(이 세션) |
 
 Agent 도구의 서브에이전트는 쓰지 않는다. herdr 조작의 일반 절차(blocked 처리, 권한 세탁 금지, 화면 텍스트로 판정하지 않기)는 `session-delegation` 스킬에 있다. 이 스킬은 그 위에 얹는 것만 적는다.
 
-## 인자: 일꾼 모델 고르기
+## 인자: 일꾼 서버 고르기
 
-스킬 인자 문자열로 일꾼의 ccx 서버 이름 `<서버>` 를 정한다. 이름은 `<제공자>-<모델>-<effort>` 형식이다. 인자에 단어 `angry` 가 있으면 셋째 줄, 단어 `eco` 가 있으면 둘째 줄이다. 그 밖의 경우(인자 없음, `bro`)는 첫째 줄이다.
+인자는 ccx 레지스트리에 등록된 서버 이름이다(받은 인자: `$ARGUMENTS`). 이름의 목록은 레지스트리가 갖고 있고, 이 스킬에는 적지 않는다.
 
-| 모드 | `<서버>` | 비용 부담 |
-|---|---|---|
-| `bro` (기본) | `deepseek-flash-high` | 조직 부담(DeepSeek 키) |
-| `eco` | `opengateway-deepseek-v4.1-flash-eco-high` | 사용자 본인 부담(OpenGateway 키) |
-| `angry` | `opengateway-deepseek-v4.1-flash-ultrafast-high` | 사용자 본인 부담(OpenGateway 키) |
+```sh
+zsh -ic 'ccx ls' | awk 'NR>1{print $1}'                          # 등록된 이름 전부
+zsh -ic 'ccx ls' | awk 'NR>1{print $1}' | grep -F -- '<인자>'    # 인자로 찾기
+```
 
-- 탭을 띄우기 전에 `zsh -ic 'ccx ls' | awk '{print $1}' | grep -Fx '<서버>'` 의 종료 코드가 0 인지 본다. 아니면 일꾼을 띄우지 않고 사용자에게 ccx 레지스트리와 서버 등록을 묻는다. `CCX_REGISTRY` 가 대화형 zsh 에서만 잡히는 머신에서는 `zsh -ic` 없이 부른 `ccx ls` 가 `(no live servers)` 로 나온다.
+- 이름이 정확히 같은 서버가 있으면 그것이 `<서버>` 다. 없으면 인자를 포함하는 이름이 하나뿐일 때 그것을 쓴다.
+- 맞는 이름이 없거나 둘 이상이면 일꾼을 띄우지 않고, 목록을 보여 주며 사용자에게 묻는다.
+- 인자가 없으면 `deepseek-flash-high` 를 쓴다. 목록에 없으면 위와 같이 묻는다.
+- 비용: `opengateway-` 로 시작하는 서버는 사용자 본인 부담이고, `deepseek-` 로 시작하는 서버는 조직 부담이다.
+- `CCX_REGISTRY` 가 대화형 zsh 에서만 잡히는 머신에서는 `zsh -ic` 없이 부른 `ccx ls` 가 `(no live servers)` 로 나온다.
 - 한 세션에서 일꾼 모델을 섞지 않는다. 인자가 바뀌면 사용자에게 알리고 기존 탭을 닫은 뒤 다시 띄운다.
 
-### angry 모드 사용 가이드
+### `-ultrafast` 서버 사용 가이드
 
-`angry` 모델은 OpenGateway 가 저지연용으로 최적화해 카탈로그에 묶어 둔 변형이다. 일반 모델과 다른 점은 다음과 같다.
+`-ultrafast` 모델은 OpenGateway 가 저지연용으로 최적화해 카탈로그에 묶어 둔 변형이다. 일반 모델과 다른 점은 다음과 같다.
 
 - **429·529 대처:** 일꾼 지시문에 아래 절차를 그대로 넣는다.
   - 오류를 `error.code` 로 가른다. `concurrency_limit_exceeded`(HTTP 429)는 동시 요청이 많다는 뜻이고, `overloaded`(HTTP 529)는 서비스의 일시 과부하다. 둘 다 재시도 대상이다. `budget_exceeded`(HTTP 429)는 키의 금액 한도 초과라 재시도해도 풀리지 않으므로, 재시도하지 않고 멈춰서 결과 파일 맨 위에 적는다.
