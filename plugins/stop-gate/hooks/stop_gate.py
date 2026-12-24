@@ -47,10 +47,22 @@ def parse_ts(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
 
 
+def active_branch(rows):
+    by_uuid = {d["uuid"]: d for d in rows if d.get("uuid")}
+    tip = next((d for d in reversed(rows) if d.get("uuid") and not d.get("isSidechain")), None)
+    if tip is None:
+        return rows
+    branch = []
+    while tip is not None:
+        branch.append(tip)
+        tip = by_uuid.get(tip.get("parentUuid"))
+    return branch[::-1]
+
+
 def read_transcript(path):
     lines, lookups = [], []
     try:
-        rows = [json.loads(l) for l in open(path)]
+        rows = active_branch([json.loads(l) for l in open(path)])
     except (OSError, TypeError):
         return lines, lookups
     pending_fetch = {}
