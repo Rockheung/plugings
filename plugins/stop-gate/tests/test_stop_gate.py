@@ -122,6 +122,24 @@ class HookFeedbackTests(unittest.TestCase):
         self.assertIn("diff 확인해", lines[0])
 
 
+class RewindTests(unittest.TestCase):
+    def test_rewound_branch_is_not_passed(self):
+        def row(uuid, parent, role, text):
+            return {**transcript_row(role, 1, {"type": "text", "text": text}), "uuid": uuid, "parentUuid": parent}
+        rows = [
+            row("a", None, "user", "시간은 UTC?"),
+            row("b", "a", "assistant", "응"),
+            row("c", "b", "user", "타임존도 보이게"),
+            row("d", "b", "user", "병합해"),
+        ]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
+            f.write("\n".join(map(json.dumps, rows)))
+        lines, _ = stop_gate.read_transcript(f.name)
+        text = "\n".join(lines)
+        self.assertIn("병합해", text)
+        self.assertNotIn("타임존도 보이게", text)
+
+
 class QueuedCommandTests(unittest.TestCase):
     def test_mid_turn_user_message_reaches_judge(self):
         row = {"type": "attachment", "timestamp": NOW.isoformat(), "attachment": {
