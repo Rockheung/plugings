@@ -27,13 +27,24 @@ JSON 하나만 출력한다: {"remaining":[{"task":"무엇을, 어떤 파일·�
 
 
 def clip(s, n):
-    return s if len(s) <= n else s[:n // 2] + " … " + s[-(n // 2):]
+    if n <= 0:
+        return ""
+    if len(s) <= n:
+        return s
+    marker = " … "
+    if n <= len(marker):
+        return s[:n]
+    head = (n - len(marker)) // 2
+    tail = n - len(marker) - head
+    return s[:head] + marker + s[-tail:]
 
 
 
 def fit(lines, budget):
     kept = []
     for line in reversed(lines):
+        if budget <= 0:
+            break
         if len(line) > budget:
             if not kept:
                 kept.append(clip(line, budget))
@@ -128,6 +139,25 @@ def judge(text):
     return json.loads(m.group(0))["remaining"]
 
 
+def judge_input(hook, lines):
+    final = hook.get("last_assistant_message")
+    # The hook can run before the final answer is written to the transcript.
+    if final:
+        label, _, tail = lines[-1].partition("] ") if lines else ("", "", "")
+        if not (label.endswith(" assistant") and tail == final):
+            lines = [*lines, f"[이번 턴의 마지막 assistant 답변] {final}"]
+
+    meta = json.dumps({k: hook.get(k) for k in ("background_tasks", "session_crons")}, ensure_ascii=False)
+    start, separator = PROMPT + "\nhook 입력:\n", "\n\ntranscript:\n"
+    available = BUDGET_CHARS - len(start) - len(separator)
+    # An enormous task list should not crowd out all transcript evidence.
+    if len(meta) > available // 2:
+        label = "[생략된 hook 입력] "
+        meta = label + clip(meta, available // 2 - len(label))
+    prefix = start + meta + separator
+    return prefix + "\n".join(fit(lines, BUDGET_CHARS - len(prefix)))
+
+
 def main():
     hook = json.load(sys.stdin)
     if has_queued_input(hook.get("transcript_path")):
@@ -135,10 +165,7 @@ def main():
     lines, lookups = read_transcript(hook.get("transcript_path"))
     now = datetime.now(timezone.utc)
     recent = {u for ts, u in lookups if (p := parse_ts(ts)) and now - p <= LOOKUP_WINDOW}
-    meta = {k: hook.get(k) for k in ("background_tasks", "session_crons", "last_assistant_message")}
-    if hook.get("last_assistant_message"):
-        lines.append(f"[이번 턴의 마지막 assistant 답변] {hook['last_assistant_message']}")
-    text = PROMPT + "\nhook 입력:\n" + json.dumps(meta, ensure_ascii=False) + "\n\ntranscript:\n" + "\n".join(fit(lines, BUDGET_CHARS - len(PROMPT)))
+    text = judge_input(hook, lines)
     try:
         remaining = judge(text)
     except Exception as e:
