@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 LOOKUP_WINDOW = timedelta(minutes=6)
 BUDGET_CHARS = 32_000  # ponytail: Typesafe jev 입력 한도(32K 토큰)에 맞춘 판정 입력 총량, 글자를 토큰 하나로 센다. 최신 항목부터 통째로 채우고 넘치는 옛 항목은 버린다
+LINE_CHARS = 4_000
 URL_RE = re.compile(r"https?://[^\s'\"<>)]+")
 
 PROMPT = """너는 Claude Code 의 Stop 판정자다. 아래 transcript 와 hook 입력을 읽고, 이 턴의 끝에 사용자 입력 없이 지금 실행할 수 있는데 실행하지 않은 일을 찾는다. assistant 의 자기 보고("다 됐다", "나중에 하겠다")는 믿지 말고 사용자의 지시와 도구 호출·결과로 대조한다.
@@ -47,6 +48,19 @@ def parse_ts(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
 
 
+def local(ts):
+    try:
+        return parse_ts(ts).astimezone().strftime("%m-%d %H:%M:%S")
+    except (AttributeError, ValueError):
+        return ts
+
+
+def result_text(r):
+    if isinstance(r, str):
+        return r
+    return "\n".join(x.get("text", "") if x.get("type") == "text" else f"[{x.get('type')}]" for x in r or [])
+
+
 def active_branch(rows):
     by_uuid = {d["uuid"]: d for d in rows if d.get("uuid")}
     tip = next((d for d in reversed(rows) if d.get("uuid") and not d.get("isSidechain")), None)
@@ -69,11 +83,12 @@ def read_transcript(path):
     for d in rows:
         att = d.get("attachment") or {}
         if d.get("type") == "attachment" and att.get("type") == "queued_command" and not d.get("isSidechain"):
-            lines.append(f"[{att.get('timestamp', d.get('timestamp', ''))} user] {att.get('prompt', '')}")
+            lines.append(f"[{local(att.get('timestamp', d.get('timestamp', '')))} user] {att.get('prompt', '')}")
             continue
         if d.get("type") not in ("user", "assistant") or d.get("isSidechain"):
             continue
         ts = d.get("timestamp", "")
+        at = local(ts)
         content = (d.get("message") or {}).get("content")
         if isinstance(content, str):
             content = [{"type": "text", "text": content}]
@@ -82,10 +97,10 @@ def read_transcript(path):
             if t == "text":
                 if d["type"] == "user" and c["text"].startswith("Stop hook feedback:"):
                     continue
-                lines.append(f"[{ts} {d['type']}] {c['text']}")
+                lines.append(f"[{at} {d['type']}] {clip(c['text'], LINE_CHARS)}")
             elif t == "tool_use":
                 inp = c.get("input") or {}
-                lines.append(f"[{ts} tool_use {c.get('name')}] {json.dumps(inp, ensure_ascii=False)}")
+                lines.append(f"[{at} tool_use {c.get('name')}] {clip(json.dumps(inp, ensure_ascii=False), LINE_CHARS)}")
                 if c.get("name") == "WebFetch" and inp.get("url") and c.get("id"):
                     pending_fetch[c["id"]] = inp["url"]
                 elif c.get("name") == "Bash" and re.search(r"\b(curl|wget|gh api)\b", inp.get("command", "")):
@@ -94,9 +109,7 @@ def read_transcript(path):
                 url = pending_fetch.pop(c.get("tool_use_id"), None)
                 if url and c.get("is_error", False) is False:
                     lookups.append((ts, url))
-                r = c.get("content")
-                r = r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)
-                lines.append(f"[{ts} tool_result] {r}")
+                lines.append(f"[{at} tool_result] {clip(result_text(c.get('content')), LINE_CHARS)}")
     return lines, lookups
 
 
@@ -135,10 +148,10 @@ def main():
     lines, lookups = read_transcript(hook.get("transcript_path"))
     now = datetime.now(timezone.utc)
     recent = {u for ts, u in lookups if (p := parse_ts(ts)) and now - p <= LOOKUP_WINDOW}
-    meta = {k: hook.get(k) for k in ("background_tasks", "session_crons", "last_assistant_message")}
+    meta = {k: hook.get(k) for k in ("background_tasks", "session_crons")}
     if hook.get("last_assistant_message"):
         lines.append(f"[이번 턴의 마지막 assistant 답변] {hook['last_assistant_message']}")
-    text = PROMPT + "\nhook 입력:\n" + json.dumps(meta, ensure_ascii=False) + "\n\ntranscript:\n" + "\n".join(fit(lines, BUDGET_CHARS - len(PROMPT)))
+    text = PROMPT + "\nhook 입력:\n" + json.dumps(meta, ensure_ascii=False) + "\n\ntranscript:\n" + "\n".join(fit(lines, BUDGET_CHARS - len(PROMPT) - len(json.dumps(meta, ensure_ascii=False))))
     try:
         remaining = judge(text)
     except Exception as e:
