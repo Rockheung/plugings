@@ -119,10 +119,10 @@
       "name": "tfar",
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/Rockheung/tfar.git",
+        "url": "https://github.com/Rockheung/tfar-harness.git",
         "path": "plugin"
       },
-      "description": "Asof 원장을 tfar 명령줄로 쓰는 스킬. 누가 무엇을 언제부터라고 말했고 그것을 언제 알았는지를 적어 두고, 지금·그때·그때 알던 것으로 묻는다. 출처나 시각이 있는 사실을 남기라는 요청, 출처끼리 다른 말, 시간이 지나면 못 믿는 값, 잘못 적은 기록의 철회, 폴더에 있는 원장에 대한 질문에 불린다. 플러그인 본체는 Rockheung/tfar 레포(비공개)에 있고 여기에는 링크만 둔다."
+      "description": "Asof 원장을 tfar 명령줄로 쓰는 스킬. 누가 무엇을 언제부터라고 말했고 그것을 언제 알았는지를 적어 두고, 지금·그때·그때 알던 것으로 묻는다. 출처나 시각이 있는 사실을 남기라는 요청, 출처끼리 다른 말, 시간이 지나면 못 믿는 값, 잘못 적은 기록의 철회, 폴더에 있는 원장에 대한 질문에 불린다. 플러그인 본체는 Rockheung/tfar-harness 레포(비공개)에 있고 여기에는 링크만 둔다."
     }
   ]
 }
