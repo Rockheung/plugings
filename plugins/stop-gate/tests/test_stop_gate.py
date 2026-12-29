@@ -140,6 +140,28 @@ class RewindTests(unittest.TestCase):
         self.assertNotIn("타임존도 보이게", text)
 
 
+class JudgeInputTests(unittest.TestCase):
+    def read(self, rows):
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
+            f.write("\n".join(map(json.dumps, rows)))
+        return stop_gate.read_transcript(f.name)[0]
+
+    def test_image_result_is_not_dumped_as_base64(self):
+        lines = self.read([transcript_row("user", 1, {"type": "tool_result", "content": [
+            {"type": "text", "text": "찍음"}, {"type": "image", "source": {"data": "A" * 100_000}}]})])
+        self.assertTrue(lines[0].endswith("찍음\n[image]"))
+
+    def test_huge_newest_result_keeps_user_request(self):
+        lines = self.read([
+            transcript_row("user", 2, {"type": "text", "text": "diff 확인해"}),
+            transcript_row("user", 1, {"type": "tool_result", "content": "x" * 100_000}),
+        ])
+        self.assertIn("diff 확인해", "\n".join(stop_gate.fit(lines, 10_000)))
+
+    def test_time_is_local(self):
+        self.assertEqual(stop_gate.local(NOW.isoformat()), NOW.astimezone().strftime("%m-%d %H:%M:%S"))
+
+
 class QueuedCommandTests(unittest.TestCase):
     def test_mid_turn_user_message_reaches_judge(self):
         row = {"type": "attachment", "timestamp": NOW.isoformat(), "attachment": {
@@ -147,7 +169,7 @@ class QueuedCommandTests(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         lines, _ = stop_gate.read_transcript(f.name)
-        self.assertEqual(lines, [f"[{NOW.isoformat()} user] 동적 서브셋은 이후 진행"])
+        self.assertEqual(lines, [f"[{stop_gate.local(NOW.isoformat())} user] 동적 서브셋은 이후 진행"])
 
 
 class ClipTests(unittest.TestCase):
