@@ -109,6 +109,15 @@
       "name": "stop-gate",
       "source": "./plugins/stop-gate",
       "description": "턴이 끝나려는 순간 별도 모델이 transcript 를 읽고, 사용자 입력 없이 지금 실행할 수 있는데 실행하지 않은 일이 남아 있으면 Stop 을 막고 서브에이전트로 넘기라고 지시하는 command 훅. 사용자 결정을 기다리는 질문·승인 대기·실행 중인 백그라운드 작업·끝난 일은 남은 일로 세지 않고, 6분 안에 같은 URL 을 조회한 일도 뺀다."
+    },
+    {
+      "name": "tfar",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/Rockheung/tfar.git",
+        "path": "plugin"
+      },
+      "description": "Asof 원장을 tfar 명령줄로 쓰는 스킬. 누가 무엇을 언제부터라고 말했고 그것을 언제 알았는지를 적어 두고, 지금·그때·그때 알던 것으로 묻는다. 출처나 시각이 있는 사실을 남기라는 요청, 출처끼리 다른 말, 시간이 지나면 못 믿는 값, 잘못 적은 기록의 철회, 폴더에 있는 원장에 대한 질문에 불린다. 플러그인 본체는 Rockheung/tfar 레포(비공개)에 있고 여기에는 링크만 둔다."
     }
   ]
 }
